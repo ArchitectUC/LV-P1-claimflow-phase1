@@ -25,7 +25,7 @@ Every claim is assessed part by part:
 ## Repository layout
 
 ```
-claimflow/
+LV-P1-claimflow-phase1/
 ├── backend/             Spring Boot API (com.sahyadri.claimflow)
 ├── frontend/            React 18 + TypeScript app (Vite)
 ├── docker-compose.yml   PostgreSQL, Redis, RabbitMQ
@@ -42,8 +42,8 @@ claimflow/
 ## Getting started
 
 ```bash
-git clone https://github.com/<owner>/claimflow.git
-cd claimflow
+git clone https://github.com/ArchitectUC/LV-P1-claimflow-phase1.git
+cd LV-P1-claimflow-phase1
 ```
 
 ### 1. Start infrastructure
