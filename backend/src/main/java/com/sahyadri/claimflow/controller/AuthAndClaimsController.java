@@ -1,0 +1,50 @@
+package com.sahyadri.claimflow.controller;
+
+import com.sahyadri.claimflow.entity.Claim;
+import com.sahyadri.claimflow.repository.ClaimRepository;
+import com.sahyadri.claimflow.service.AuthService;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api")
+@CrossOrigin(origins = {
+        "https://claimflow-frontend-3v8o.onrender.com",
+        "http://localhost:5173"
+})
+public class AuthAndClaimsController {
+
+    private final AuthService authService;
+    private final ClaimRepository claimRepository;
+
+    public AuthAndClaimsController(AuthService authService, ClaimRepository claimRepository) {
+        this.authService = authService;
+        this.claimRepository = claimRepository;
+    }
+
+    public record LoginRequest(
+            String companyCode,
+            Long companyId,
+            @NotBlank @Email String email
+    ) {}
+
+    @PostMapping("/auth/login")
+    public ResponseEntity<AuthService.LoginResult> login(@RequestBody LoginRequest request) {
+        return ResponseEntity.ok(
+                authService.login(request.companyCode(), request.companyId(), request.email())
+        );
+    }
+
+    @GetMapping("/claims")
+    public ResponseEntity<List<Claim>> getClaims(
+            @RequestHeader(value = "Authorization", required = false) String authorization
+    ) {
+        Long companyId = authService.resolveCompanyId(authorization);
+        List<Claim> claims = claimRepository.findAllByCompanyIdOrderByClaimIdDesc(companyId);
+        return ResponseEntity.ok(claims);
+    }
+}
