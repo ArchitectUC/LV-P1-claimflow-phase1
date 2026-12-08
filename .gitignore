@@ -15,3 +15,7 @@ frontend/dist/
 .vscode/
 *.iml
 .DS_Store
+
+# Client policy data - never commit customer PII
+/data/
+SGI_MOTOR_POLICIES*.csv

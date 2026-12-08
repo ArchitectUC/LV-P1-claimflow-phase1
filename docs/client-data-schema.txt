@@ -1,0 +1,124 @@
+ClaimFlow - Client Data Schema Reference
+Based on inspection of the client file. No customer values are recorded here.
+
+1. INPUT FILE
+   SGI_MOTOR_POLICIES_18NOV.csv
+   Data rows: 22,132 (header excluded) - matches the expected count.
+   Comma-delimited, CRLF line ends, ASCII only (valid UTF-8), no byte-order mark.
+   Every row has 13 fields. No blank lines.
+   5,659 fields are quoted because they contain commas (IDV and ADDON), so the
+   file cannot be parsed with split(",").
+
+2. TOTAL COLUMNS: 13
+
+3. COLUMNS IN ORIGINAL ORDER, WITH TYPES (types are INFERRED from values)
+    #  Name        Inferred type              Blank
+    1  POL_NO      text identifier                0
+    2  INSURED     text (customer name, PII)      0
+    3  MOBILE      text, 10 digits (PII)        680
+    4  REG_NO      text identifier (PII)          0
+    5  MAKE_MODEL  text                           0
+    6  MFG_YR      year (integer)                 0
+    7  IDV         money (decimal)            3,562
+    8  COVER       code / enumeration             0
+    9  START_DT    date, mixed formats            0
+   10  END_DT      date, mixed formats            0
+   11  BRANCH      code / enumeration             0
+   12  NCB         percentage                     0
+   13  ADDON       list of codes              9,853
+
+4. BLANK OR UNUSUAL COLUMN NAMES
+   None blank, duplicated or padded. Names use abbreviations (POL_NO, MFG_YR,
+   START_DT, END_DT).
+
+5. OBSERVED VALUES AND INCONSISTENCIES
+
+   POL_NO
+   - Patterns: AAA/AAA/99/999999 (21,585 rows) and the same with /R1 (547).
+   - 774 numbers repeat (1,566 rows):
+       238 numbers repeat as identical rows;
+       536 have different dates; their periods do not overlap.
+   - 256 rows are surplus exact copies of another row.
+
+   INSURED
+   - 5,456 rows upper case, 16,676 mixed case.
+
+   MOBILE
+   - 680 blank. All others are 10 digits starting with 9.
+
+   REG_NO
+   - Compact AA99AA9999: 15,443.  Hyphenated: 3,288.
+   - Lower case with spaces: 2,749.  Literal "NEW": 652.
+   - All values other than NEW start with MH after upper-casing.
+   - 66 registrations (separators removed) appear under more than one
+     insured name.
+
+   MAKE_MODEL
+   - 15 models, each in two letter cases (30 distinct strings).
+
+   MFG_YR
+   - 182 rows use two digits. 238 rows say 2027.
+
+   IDV
+   - Formats include plain digits, thousands commas, decimals and an "Rs."
+     prefix (586 rows).
+   - Positive values range from 22,800 to 1,852,500.
+   - Blank (3,562) and zero (925) occur ONLY on third-party covers.
+
+   COVER (value = rows)
+   - COMP=9452, Comprehensive=2196
+   - PKG=2124, Package=2121
+   - SAOD=1405, OD ONLY=347
+   - TP=2663, Third Party=925, TP ONLY=899
+
+   START_DT / END_DT
+   - Four formats (START_DT / END_DT counts):
+       99-99-9999   14,504 / 14,369
+       99/99/99      4,428 /  4,455
+       9999-99-99    2,569 /  2,636
+       99-Mon-9999     631 /    672
+   - INFERRED day-first for the numeric formats: the second part is never above
+     12, and the first often is. All values then parse as real dates.
+   - Term (END - START): 364 days 21,383; 89 days 235; 181 days 219;
+     1,094 days 203; MINUS 1 day 92.
+   - START_DT ranges from 2025-05-01 to 2029-10-17. 715 rows start after the
+     18 Nov 2026 date in the file name.
+
+   BRANCH (value = rows)
+   - PUNE=11285, Pune-1=1597, Pune=1568, PNQ=1542
+   - KOLHAPUR=4258, Kolhapur=978, KOP=904
+   - Only Pune and Kolhapur variants occur, although there are nine branches.
+
+   NCB
+   - 0, 20, 25, 35, 45, 50, each with and without "%".
+
+   ADDON (value = rows)
+   - blank=9853, ZD=1799, "RSA,ENG"=1799, ZD+RSA=1785, RSA=1745,
+     NIL DEP=1727, ZERO DEP=1716, "ZERO DEP, ENG"=1708
+
+6. DOCUMENTED REQUIREMENTS (project README and design document)
+   - Normalize registration numbers, dates, branches (PUNE, Pune-1, PNQ,
+     KOLHAPUR, KOP), covers (COMP, PKG, SAOD, TP), NCB and add-ons.
+   - COMP, PKG and SAOD are own-damage eligible; TP-only is not.
+   - Report every row as LOADED, LOADED_WITH_CORRECTION or SKIPPED.
+   - Re-running the load must be idempotent.
+   - INSURED, MOBILE and REG_NO are PII: never commit them to Git, tests or
+     seed scripts; mask or omit them in logs and exceptions.
+   - Dates and times are in Asia/Kolkata.
+
+7. ASSUMPTIONS THAT NEED CONFIRMATION (not business rules)
+   - Dates are day-first; two-digit years mean 20xx.
+   - REG_NO becomes upper case with no spaces or hyphens.
+   - Comprehensive = COMP, Package = PKG, OD ONLY = SAOD,
+     Third Party = TP ONLY = TP.
+   - Pune, Pune-1, PNQ = PUNE; KOP, Kolhapur = KOLHAPUR.
+     Pune-1 could instead be a separate branch.
+   - ZD, NIL DEP and ZERO DEP all mean zero depreciation.
+
+8. QUESTIONS FOR THE CLIENT
+   - Duplicate POL_NO with different dates: separate policy periods to keep, or
+     only the latest? (Open with Hemant Gokhale, due before the load.)
+   - How should "NEW" registrations be stored and matched at claim time?
+   - What should happen to the 92 rows ending the day before they start?
+   - Are 2027 manufacture years and start dates up to 2029 valid?
+   - Is COMP the same product as PKG?
