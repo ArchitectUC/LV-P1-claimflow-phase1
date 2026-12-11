@@ -4,6 +4,7 @@ import com.sahyadri.claimflow.entity.AppUser;
 import com.sahyadri.claimflow.entity.Organisation;
 import com.sahyadri.claimflow.repository.AppUserRepository;
 import com.sahyadri.claimflow.repository.OrganisationRepository;
+import org.springframework.context.annotation.Profile;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -13,7 +14,9 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 
+// Excluded in loader modes, which run headless without the web/login slice.
 @Service
+@Profile("!loader & !loader-check")
 public class AuthService {
 
     private static final String TOKEN_PREFIX = "claimflow:session:";

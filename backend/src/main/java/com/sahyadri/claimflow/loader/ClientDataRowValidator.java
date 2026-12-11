@@ -51,15 +51,19 @@ public class ClientDataRowValidator {
             );
         }
 
-
         Map<String, String> values = new LinkedHashMap<>();
 
         for (int i = 0; i < columns.size(); i++) {
-            values.put(columns.get(i), record.get(i));
+            String value = record.get(i);
+            values.put(normalizeColumnName(columns.get(i)),
+                    value == null ? "" : value.strip());
         }
 
         return values;
+    }
 
+    private static String normalizeColumnName(String column) {
+        return column == null ? "" : column.strip().toUpperCase();
     }
 
     public List<String> getExpectedColumns() {
