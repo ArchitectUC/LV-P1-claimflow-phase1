@@ -20,10 +20,16 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Phase 1 CSV reader.
+ * Phase 1 CSV reader and loader.
  *
- * Validates CSV structure, extracts row values and counts data rows.
- * Database persistence is not implemented in this class.
+ * <p>Parses with Apache Commons CSV (quoted fields containing commas are
+ * preserved; the file is never split on commas). Each data row is classified
+ * as LOADED, LOADED_WITH_CORRECTION, or SKIPPED and accounted for in the
+ * returned {@link Summary}. When a writer is configured, rows are persisted
+ * idempotently; otherwise the load is a counting-only dry run.
+ *
+ * <p>STRICT PII RULE: {@code INSURED}, {@code MOBILE} and {@code REG_NO} are
+ * PII. Field values are never written to logs, exceptions, or reports.
  */
 public class ClientDataLoader {
 
@@ -32,9 +38,24 @@ public class ClientDataLoader {
 
     private static final int MAX_REPORTED_BAD_LINES = 10;
 
+    static final List<String> KNOWN_COLUMNS = List.of(
+            "POL_NO", "INSURED", "MOBILE", "REG_NO", "MAKE_MODEL", "MFG_YR",
+            "IDV", "COVER", "START_DT", "END_DT", "BRANCH", "NCB", "ADDON");
+
+    static final String REASON_EMPTY_ROW = "EMPTY_ROW";
+    static final String REASON_DUPLICATE_OF_EARLIER_ROW = "DUPLICATE_OF_EARLIER_ROW";
+    static final String REASON_ALREADY_LOADED = "ALREADY_LOADED";
+
+    /** Persists one extracted row; returns 1 if inserted, 0 if it already existed. */
+    @FunctionalInterface
+    interface RowWriter {
+        int insertIfAbsent(String rowContentHash, java.util.Map<String, String> values);
+    }
+
     private final Charset charset;
     private final List<String> requiredColumns;
     private final long expectedRows;
+    private final RowWriter rowWriter;
 
     private final ClientDataRowValidator rowValidator =
             new ClientDataRowValidator();
@@ -49,10 +70,19 @@ public class ClientDataLoader {
             Charset charset,
             List<String> requiredColumns,
             long expectedRows) {
+        this(charset, requiredColumns, expectedRows, null);
+    }
+
+    ClientDataLoader(
+            Charset charset,
+            List<String> requiredColumns,
+            long expectedRows,
+            RowWriter rowWriter) {
 
         this.charset = charset;
         this.requiredColumns = List.copyOf(requiredColumns);
         this.expectedRows = expectedRows;
+        this.rowWriter = rowWriter;
     }
 
     public record Result(
@@ -62,7 +92,42 @@ public class ClientDataLoader {
             long emptyValueRows) {
     }
 
+    /**
+     * Reconciliation summary. Invariant:
+     * {@code loadedRows == totalInputRows - skippedRows} and
+     * {@code loadedRows + loadedWithCorrectionRows + skippedRows == totalInputRows}.
+     */
+    public record Summary(
+            List<String> columns,
+            long totalInputRows,
+            long loadedRows,
+            long loadedWithCorrectionRows,
+            long skippedRows,
+            long blankLines,
+            List<ClientDataRowResult> rowResults) {
+
+        public Summary {
+            columns = List.copyOf(columns);
+            rowResults = List.copyOf(rowResults);
+        }
+
+        public long accountedRows() {
+            return loadedRows + loadedWithCorrectionRows + skippedRows;
+        }
+
+        public boolean reconciles() {
+            return accountedRows() == totalInputRows
+                    && loadedRows + loadedWithCorrectionRows == totalInputRows - skippedRows;
+        }
+    }
+
     public Result load(Path file) {
+        Summary summary = loadWithSummary(file);
+        return new Result(summary.columns(), summary.totalInputRows(),
+                summary.blankLines(), countAllEmpty(summary.rowResults()));
+    }
+
+    public Summary loadWithSummary(Path file) {
 
         log.info("ClaimFlow Client Data Loader Started");
         log.info("Input file: {}", file.getFileName());
@@ -112,18 +177,25 @@ public class ClientDataLoader {
         }
     }
 
-    private Result read(CSVParser parser) {
+    private static long countAllEmpty(List<ClientDataRowResult> results) {
+        return results.stream()
+                .filter(result -> result.reasons().contains(REASON_EMPTY_ROW))
+                .count();
+    }
+
+    private Summary read(CSVParser parser) {
 
         Iterator<CSVRecord> records = parser.iterator();
 
         List<String> columns = null;
+        List<String> normalizedColumns = null;
 
-        long dataRows = 0;
         long blankLines = 0;
-        long emptyValueRows = 0;
         long malformed = 0;
 
         List<Long> badLines = new ArrayList<>();
+        List<ClientDataRowResult> rowResults = new ArrayList<>();
+        java.util.Set<String> seenHashes = new java.util.HashSet<>();
 
         long previousEndLine = 0;
 
@@ -142,6 +214,9 @@ public class ClientDataLoader {
             } else if (columns == null) {
 
                 columns = header(record);
+                normalizedColumns = columns.stream()
+                        .map(column -> column.strip().toUpperCase())
+                        .toList();
 
             } else if (record.size() != columns.size()) {
 
@@ -154,15 +229,33 @@ public class ClientDataLoader {
             } else {
 
                 // Extract values using the detected header positions.
-                // Customer values are never written to logs.
+                // Customer values are never written to logs or reports.
                 var values = rowValidator.extractValues(record, columns);
+                String hash = RowContentHasher.hash(values, normalizedColumns);
 
-                dataRows++;
+                boolean allEmpty = values.values().stream().allMatch(String::isBlank);
 
-                if (values.values().stream()
-                        .allMatch(String::isBlank)) {
-                    emptyValueRows++;
+                ClientDataRowResult.Status status;
+                List<String> reasons;
+                if (allEmpty) {
+                    status = ClientDataRowResult.Status.SKIPPED;
+                    reasons = List.of(REASON_EMPTY_ROW);
+                } else if (!seenHashes.add(hash)) {
+                    status = ClientDataRowResult.Status.SKIPPED;
+                    reasons = List.of(REASON_DUPLICATE_OF_EARLIER_ROW);
+                } else if (rowWriter == null) {
+                    status = ClientDataRowResult.Status.LOADED;
+                    reasons = List.of();
+                } else if (rowWriter.insertIfAbsent(hash, values) == 1) {
+                    status = ClientDataRowResult.Status.LOADED;
+                    reasons = List.of();
+                } else {
+                    status = ClientDataRowResult.Status.SKIPPED;
+                    reasons = List.of(REASON_ALREADY_LOADED);
                 }
+
+                rowResults.add(new ClientDataRowResult(
+                        startLine, status, values, reasons, hash));
             }
         }
 
@@ -184,33 +277,61 @@ public class ClientDataLoader {
             );
         }
 
-        log.info("Total data rows: {}", dataRows);
-        log.info("Blank lines ignored: {}", blankLines);
+        long loadedRows = rowResults.stream()
+                .filter(result -> result.status() == ClientDataRowResult.Status.LOADED)
+                .count();
+        long loadedWithCorrectionRows = rowResults.stream()
+                .filter(result -> result.status()
+                        == ClientDataRowResult.Status.LOADED_WITH_CORRECTION)
+                .count();
+        long skippedRows = rowResults.stream()
+                .filter(result -> result.status() == ClientDataRowResult.Status.SKIPPED)
+                .count();
+        long totalInputRows = rowResults.size();
 
+        log.info("Total data rows: {}", totalInputRows);
+        log.info("Blank lines ignored: {}", blankLines);
+        log.info("Loaded rows: {}", loadedRows);
+        log.info("Loaded with correction rows: {}", loadedWithCorrectionRows);
+        log.info("Skipped rows: {}", skippedRows);
         log.info(
                 "Rows with every field empty (included in total): {}",
-                emptyValueRows
+                countAllEmpty(rowResults)
         );
 
-        if (expectedRows >= 0 && dataRows != expectedRows) {
+        if (loadedRows != totalInputRows - skippedRows) {
+            throw new ClientDataLoadException(
+                    "Row-count reconciliation failed: loadedRows (" + loadedRows
+                            + ") != totalInputRows (" + totalInputRows
+                            + ") - skippedRows (" + skippedRows + ")");
+        }
+
+        if (expectedRows >= 0 && totalInputRows != expectedRows) {
 
             log.warn(
                     "ROW COUNT DISCREPANCY: expected {}, found {} "
                             + "(difference {})",
                     expectedRows,
-                    dataRows,
-                    dataRows - expectedRows
+                    totalInputRows,
+                    totalInputRows - expectedRows
             );
         }
 
-        log.info("Database persistence: DISABLED");
+        if (rowWriter == null) {
+            log.info("Database persistence: DISABLED");
+        } else {
+            log.info("Database persistence: ENABLED");
+        }
         log.info("CSV reading completed successfully.");
 
-        return new Result(
+        return new Summary(
                 List.copyOf(columns),
-                dataRows,
+                totalInputRows,
+                loadedRows,
+                loadedWithCorrectionRows,
+                skippedRows,
                 blankLines,
-                emptyValueRows
+                rowResults
         );
     }
 

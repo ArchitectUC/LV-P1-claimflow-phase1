@@ -19,3 +19,4 @@ frontend/dist/
 # Client policy data - never commit customer PII
 /data/
 SGI_MOTOR_POLICIES*.csv
+.kilo/

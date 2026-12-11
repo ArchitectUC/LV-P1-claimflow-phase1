@@ -22,9 +22,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** Boots the real application in loader mode: it must run with no database or broker. */
+/** Boots the real application in read-only loader-check mode: no database or broker. */
 @SpringBootTest
-@ActiveProfiles("loader")
+@ActiveProfiles("loader-check")
 @ExtendWith(OutputCaptureExtension.class)
 class ClientDataLoaderRunnerTest {
 

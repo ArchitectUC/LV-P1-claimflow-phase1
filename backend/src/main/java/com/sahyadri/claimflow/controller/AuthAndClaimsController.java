@@ -5,12 +5,15 @@ import com.sahyadri.claimflow.repository.ClaimRepository;
 import com.sahyadri.claimflow.service.AuthService;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+// Excluded in loader modes, which run headless without the web/login slice.
 @RestController
+@Profile("!loader & !loader-check")
 @RequestMapping("/api")
 @CrossOrigin(origins = {
         "https://claimflow-frontend-3v8o.onrender.com",

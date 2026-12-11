@@ -1,21 +1,23 @@
-# Read-only CSV check (Phase 1). No web server, database, Flyway, Redis or RabbitMQ.
+# Client data load with database persistence (Week 2).
+# Run: mvnw spring-boot:run -Dspring-boot.run.profiles=loader
+# Input/report paths are absolute and outside the Git repo so PII never lands in Git.
 spring:
   main:
     web-application-type: none
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:claimflow}
+    username: ${POSTGRES_USER:claimflow}
+    password: ${POSTGRES_PASSWORD:claimflow}
   autoconfigure:
     exclude:
-      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
-      - org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration
-      - org.springframework.boot.autoconfigure.data.jpa.JpaRepositoriesAutoConfiguration
-      - org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration
       - org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration
       - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
       - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
 
 claimflow:
   loader:
-    # relative paths resolve from backend/
-    input-file: ${CLAIMFLOW_INPUT_FILE:../data/SGI_MOTOR_POLICIES_18NOV.csv}
+    input-file: ${CLAIMFLOW_INPUT_FILE:C:/Users/ABHIRAM/claimflow-data/SGI_MOTOR_POLICIES_18NOV.csv}
+    report-file: ${CLAIMFLOW_REPORT_FILE:C:/Users/ABHIRAM/claimflow-data/load1.csv}
     charset: UTF-8
-    required-columns: POL_NO,REG_NO,MOBILE
+    required-columns: POL_NO,INSURED,MOBILE,REG_NO,MAKE_MODEL,MFG_YR,IDV,COVER,START_DT,END_DT,BRANCH,NCB,ADDON
     expected-rows: 22132

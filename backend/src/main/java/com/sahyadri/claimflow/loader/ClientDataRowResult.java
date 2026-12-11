@@ -11,7 +11,8 @@ public record ClientDataRowResult(
         long rowNumber,
         Status status,
         Map<String, String> values,
-        List<String> reasons) {
+        List<String> reasons,
+        String rowContentHash) {
 
     public ClientDataRowResult {
         if (rowNumber < 1) {
@@ -21,9 +22,16 @@ public record ClientDataRowResult(
         Objects.requireNonNull(status, "Status cannot be null");
         Objects.requireNonNull(values, "Values cannot be null");
         Objects.requireNonNull(reasons, "Reasons cannot be null");
+        rowContentHash = rowContentHash == null ? "" : rowContentHash;
 
         values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
         reasons = List.copyOf(reasons);
+    }
+
+    /** Compatibility constructor for callers that do not hash the row. */
+    public ClientDataRowResult(long rowNumber, Status status,
+                               Map<String, String> values, List<String> reasons) {
+        this(rowNumber, status, values, reasons, "");
     }
 
     public enum Status {
