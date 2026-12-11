@@ -100,7 +100,7 @@ Terminal output showing installed versions: `git --version`, `docker compose ver
 
 `./mvnw spring-boot:run` log ending in `Started ClaimFlowApplication`, plus `curl http://localhost:8080/api/health` and `/actuator/health` showing `javaVersion: 21` and db/redis/rabbit `UP`.
 
-![Backend started](screenshots/03-backend-java21.png)
+![Backend started](screenshots/3%20backend%20started-java21.png)
 
 ### 4.4 Frontend running
 
