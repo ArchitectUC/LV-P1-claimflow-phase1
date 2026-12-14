@@ -1,15 +1,24 @@
 package com.sahyadri.claimflow.controller;
 
+import java.util.List;
+
+import org.springframework.context.annotation.Profile;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
 import com.sahyadri.claimflow.entity.Claim;
 import com.sahyadri.claimflow.repository.ClaimRepository;
 import com.sahyadri.claimflow.service.AuthService;
+
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import org.springframework.context.annotation.Profile;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 // Excluded in loader modes, which run headless without the web/login slice.
 @RestController
@@ -42,12 +51,16 @@ public class AuthAndClaimsController {
         );
     }
 
-    @GetMapping("/claims")
-    public ResponseEntity<List<Claim>> getClaims(
-            @RequestHeader(value = "Authorization", required = false) String authorization
-    ) {
-        Long companyId = authService.resolveCompanyId(authorization);
+        @GetMapping("/claims")
+    public ResponseEntity<List<Claim>> getClaims(@AuthenticationPrincipal Long companyId) {
         List<Claim> claims = claimRepository.findAllByCompanyIdOrderByClaimIdDesc(companyId);
         return ResponseEntity.ok(claims);
+    }
+
+    @GetMapping("/claims/{claimId}")
+    public ResponseEntity<Claim> getClaim(@PathVariable Long claimId, @AuthenticationPrincipal Long companyId) {
+        return claimRepository.findByClaimIdAndCompanyId(claimId, companyId)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 }
