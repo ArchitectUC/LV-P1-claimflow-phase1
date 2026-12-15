@@ -45,8 +45,8 @@ class CompanyIsolationTest {
 
     @BeforeEach
     void setUp() {
-        when(authService.resolveCompanyId(TOKEN_A)).thenReturn(COMPANY_A);
-        when(authService.resolveCompanyId(TOKEN_B)).thenReturn(COMPANY_B);
+        when(authService.resolveSession(TOKEN_A)).thenReturn(new AuthService.SessionUser(10L, COMPANY_A));
+        when(authService.resolveSession(TOKEN_B)).thenReturn(new AuthService.SessionUser(20L, COMPANY_B));
 
         Claim claimOfB = new Claim();
         claimOfB.setClaimId(CLAIM_OF_B);
@@ -63,7 +63,7 @@ class CompanyIsolationTest {
 
     @Test
     void invalidTokenIsRejected() throws Exception {
-        when(authService.resolveCompanyId("Bearer made-up"))
+        when(authService.resolveSession("Bearer made-up"))
                 .thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
 
         mockMvc.perform(get("/api/claims").header("Authorization", "Bearer made-up"))
