@@ -51,15 +51,15 @@ public class AuthAndClaimsController {
         );
     }
 
-        @GetMapping("/claims")
-    public ResponseEntity<List<Claim>> getClaims(@AuthenticationPrincipal Long companyId) {
-        List<Claim> claims = claimRepository.findAllByCompanyIdOrderByClaimIdDesc(companyId);
+    @GetMapping("/claims")
+    public ResponseEntity<List<Claim>> getClaims(@AuthenticationPrincipal AuthService.SessionUser user) {
+        List<Claim> claims = claimRepository.findAllByCompanyIdOrderByClaimIdDesc(user.companyId());
         return ResponseEntity.ok(claims);
     }
 
     @GetMapping("/claims/{claimId}")
-    public ResponseEntity<Claim> getClaim(@PathVariable Long claimId, @AuthenticationPrincipal Long companyId) {
-        return claimRepository.findByClaimIdAndCompanyId(claimId, companyId)
+    public ResponseEntity<Claim> getClaim(@PathVariable Long claimId, @AuthenticationPrincipal AuthService.SessionUser user) {
+        return claimRepository.findByClaimIdAndCompanyId(claimId, user.companyId())
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }

@@ -1,18 +1,19 @@
 package com.sahyadri.claimflow.service;
 
-import com.sahyadri.claimflow.entity.AppUser;
-import com.sahyadri.claimflow.entity.Organisation;
-import com.sahyadri.claimflow.repository.AppUserRepository;
-import com.sahyadri.claimflow.repository.OrganisationRepository;
+import java.time.Duration;
+import java.util.Map;
+import java.util.UUID;
+
 import org.springframework.context.annotation.Profile;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.Duration;
-import java.util.Map;
-import java.util.UUID;
+import com.sahyadri.claimflow.entity.AppUser;
+import com.sahyadri.claimflow.entity.Organisation;
+import com.sahyadri.claimflow.repository.AppUserRepository;
+import com.sahyadri.claimflow.repository.OrganisationRepository;
 
 // Excluded in loader modes, which run headless without the web/login slice.
 @Service
@@ -89,15 +90,19 @@ public class AuthService {
         );
     }
 
-    public Long resolveCompanyId(String authorizationHeader) {
+        public record SessionUser(Long userId, Long companyId) {}
+
+    public SessionUser resolveSession(String authorizationHeader) {
         if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Missing or invalid Authorization header");
         }
-        String token = authorizationHeader.substring(7).trim();
-        Object companyIdObj = redisTemplate.opsForHash().get(TOKEN_PREFIX + token, "companyId");
-        if (companyIdObj == null) {
+        String redisKey = TOKEN_PREFIX + authorizationHeader.substring(7).trim();
+        Object userId = redisTemplate.opsForHash().get(redisKey, "userId");
+        Object companyId = redisTemplate.opsForHash().get(redisKey, "companyId");
+        if (userId == null || companyId == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Session expired or invalid token");
         }
-        return Long.valueOf(companyIdObj.toString());
+        return new SessionUser(Long.valueOf(userId.toString()), Long.valueOf(companyId.toString()));
     }
 }
+    

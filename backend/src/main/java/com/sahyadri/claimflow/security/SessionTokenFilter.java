@@ -30,9 +30,10 @@ public class SessionTokenFilter extends OncePerRequestFilter {
         String header = request.getHeader("Authorization");
         if (header != null) {
             try {
-                Long companyId = authService.resolveCompanyId(header);
+                AuthService.SessionUser user = authService.resolveSession(header);
                 SecurityContextHolder.getContext().setAuthentication(
-                        UsernamePasswordAuthenticationToken.authenticated(companyId, null, List.of()));
+                        UsernamePasswordAuthenticationToken.authenticated(user, null, List.of())
+                );
             } catch (ResponseStatusException e) {
                 // Bad or expired token: stay anonymous, SecurityConfig answers 401.
                 SecurityContextHolder.clearContext();
