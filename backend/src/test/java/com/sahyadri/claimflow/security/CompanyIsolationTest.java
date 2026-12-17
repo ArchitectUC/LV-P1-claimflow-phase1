@@ -23,6 +23,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
+import com.sahyadri.claimflow.service.ClaimRegistrationService;
 
 @WebMvcTest(AuthAndClaimsController.class)
 @Import(SecurityConfig.class)
@@ -42,6 +43,9 @@ class CompanyIsolationTest {
 
     @MockBean
     private ClaimRepository claimRepository;
+
+    @MockBean
+    private ClaimRegistrationService claimRegistrationService;
 
     @BeforeEach
     void setUp() {
