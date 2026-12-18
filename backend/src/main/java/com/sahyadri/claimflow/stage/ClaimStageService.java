@@ -1,7 +1,10 @@
 package com.sahyadri.claimflow.stage;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 
+import com.sahyadri.claimflow.document.DocType;
+import com.sahyadri.claimflow.document.DocumentService;
 import com.sahyadri.claimflow.entity.Claim;
 import com.sahyadri.claimflow.entity.StageHistory;
 import com.sahyadri.claimflow.repository.ClaimRepository;
@@ -19,10 +22,13 @@ public class ClaimStageService {
 
     private final ClaimRepository claimRepository;
     private final StageHistoryRepository stageHistoryRepository;
+    private final DocumentService documentService;
 
-    public ClaimStageService(ClaimRepository claimRepository, StageHistoryRepository stageHistoryRepository) {
+    public ClaimStageService(ClaimRepository claimRepository, StageHistoryRepository stageHistoryRepository,
+                             DocumentService documentService) {
         this.claimRepository = claimRepository;
         this.stageHistoryRepository = stageHistoryRepository;
+        this.documentService = documentService;
     }
 
     /** Moves a claim to the next stage and records who did it and when, in one transaction. */
@@ -36,7 +42,15 @@ public class ClaimStageService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Move from " + fromStage + " to " + toStage + " is not allowed");
         }
-
+        
+                // Design document: leaving ASSESSED is gated on the required documents.
+        if (fromStage == ClaimStage.ASSESSED) {
+            List<DocType> missing = documentService.missingRequiredDocs(claimId, companyId);
+            if (!missing.isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Missing required documents: " + missing);
+            }
+        }
         OffsetDateTime now = OffsetDateTime.now();
 
         StageHistory history = new StageHistory();
