@@ -38,6 +38,9 @@ public class Claim {
     @Column(name = "current_stage", nullable = false, length = 40)
     private String currentStage;
 
+    @Column(name = "claim_type", nullable = false, length = 40)
+    private String claimType;
+
     @Column(name = "idv_amount", nullable = false, precision = 12, scale = 2)
     private BigDecimal idvAmount;
 
@@ -112,4 +115,7 @@ public class Claim {
 
     public OffsetDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(OffsetDateTime updatedAt) { this.updatedAt = updatedAt; }
+
+    public String getClaimType() { return claimType; }
+    public void setClaimType(String claimType) { this.claimType = claimType; }
 }

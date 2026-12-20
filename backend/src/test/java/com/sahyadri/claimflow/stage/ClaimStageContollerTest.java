@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.Optional;
+import java.util.List;
 
 import com.sahyadri.claimflow.entity.Claim;
 import com.sahyadri.claimflow.entity.StageHistory;
@@ -18,6 +19,8 @@ import com.sahyadri.claimflow.repository.ClaimRepository;
 import com.sahyadri.claimflow.repository.StageHistoryRepository;
 import com.sahyadri.claimflow.security.SecurityConfig;
 import com.sahyadri.claimflow.service.AuthService;
+import com.sahyadri.claimflow.document.DocType;
+import com.sahyadri.claimflow.document.DocumentService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -51,6 +54,9 @@ class ClaimStageControllerTest {
 
     @MockBean
     private StageHistoryRepository stageHistoryRepository;
+
+    @MockBean
+    private DocumentService documentService;
 
     private Claim claim;
 
@@ -124,5 +130,28 @@ class ClaimStageControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"toStage\":\"SURVEY_ASSIGNED\"}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+        @Test
+    void assessedToApprovedBlockedWhenRequiredDocsMissing() throws Exception {
+        claim.setCurrentStage("ASSESSED");
+        when(documentService.missingRequiredDocs(CLAIM_OF_A, COMPANY_A))
+                .thenReturn(List.of(DocType.DRIVING_LICENCE, DocType.RC));
+
+        mockMvc.perform(moveTo("APPROVED", TOKEN_A))
+                .andExpect(status().isConflict());
+        assertEquals("ASSESSED", claim.getCurrentStage());
+        verify(stageHistoryRepository, never()).save(any(StageHistory.class));
+    }
+
+    @Test
+    void assessedToApprovedSucceedsWhenAllRequiredDocsVerified() throws Exception {
+        claim.setCurrentStage("ASSESSED");
+        when(documentService.missingRequiredDocs(CLAIM_OF_A, COMPANY_A))
+                .thenReturn(List.of());
+
+        mockMvc.perform(moveTo("APPROVED", TOKEN_A))
+                .andExpect(status().isOk());
+        assertEquals("APPROVED", claim.getCurrentStage());
     }
 }
