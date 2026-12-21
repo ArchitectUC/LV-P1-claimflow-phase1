@@ -48,6 +48,7 @@ cd backend
 ### Recorded work process (video)
 
 - **Task 1 — document uploads (manual terminal process):** https://youtu.be/0-3A9tLsUFo
+- **Staging verification (Render):** https://youtu.be/0toPBJ-gTRE — final check that the deployed system is up and running: backend `/actuator/health` reporting `db`, `redis`, and `rabbit` all `UP` after the documents merge (Flyway V8 applied), the documents endpoint correctly requiring authentication, and the frontend serving `200 OK`.
 
 ### Test evidence
 
