@@ -11,6 +11,23 @@ Every claim is assessed part by part:
 - The **excess** (deductible) is deducted **once** per claim.
 - Nothing can be approved above the **Insured Declared Value (IDV)**.
 
+## Live deployment (staging)
+
+Deployed on Render (Singapore):
+
+| Service  | URL                                                              |
+| -------- | ---------------------------------------------------------------- |
+| Frontend | https://claimflow-frontend-3v8o.onrender.com                      |
+| Backend  | https://claimflow-backend-q27l.onrender.com/actuator/health       |
+
+**Test account for reviewers** (login = company code + email, no password):
+
+- Company code: `SGI`
+- Email: `demo@sgi.test`
+
+Note: the backend is on Render's free tier — the first request after idle may take
+~30–60 seconds (cold start) before responding.
+
 ## Tech stack
 
 | Layer          | Technology                                   |
