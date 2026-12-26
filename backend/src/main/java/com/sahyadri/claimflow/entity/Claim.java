@@ -39,7 +39,7 @@ public class Claim {
     private String currentStage;
 
     @Column(name = "claim_type", nullable = false, length = 40)
-    private String claimType;
+    private String claimType = "OWN_DAMAGE";
 
     @Column(name = "idv_amount", nullable = false, precision = 12, scale = 2)
     private BigDecimal idvAmount;
