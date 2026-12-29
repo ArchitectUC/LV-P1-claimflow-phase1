@@ -22,8 +22,9 @@ Authority tiers on net payable (from the BRD):
 - These checks run as preconditions inside ASSESSED→APPROVED / ASSESSED→REJECTED,
   alongside the existing document gate and IDV gate.
 
-[OPEN] Who counts as "senior officer" — a role in the role table, or a
-per-branch designation?
+Decided (sign-off review): senior officer is a **role in the role table**
+(SENIOR_OFFICER / BRANCH_MANAGER) — cleaner to enforce in Spring Security than a
+per-branch designation.
 
 ## 2. Reserve ledger
 
@@ -32,12 +33,12 @@ journal. Current reserve = the sum of its movements.
 
 Tables (for the migration author):
 
-- `claim_reserve` — one row per claim: reserve amount set at assessment time,
-  status (OPEN / PART_PAID / SETTLED / RELEASED)
-- `reserve_movement` — append-only: direction (SET / RELEASE / PAYMENT /
-  ADJUSTMENT), signed amount, reason, created_by_user_id, created_at
+- `claim_reserve` — one row per claim: company_id, reserve amount set at
+  assessment time, status (OPEN / PART_PAID / SETTLED / RELEASED)
+- `reserve_movement` — append-only: company_id, direction (SET / RELEASE /
+  PAYMENT / ADJUSTMENT), signed amount, reason, created_by_user_id, created_at
 - `payment` — external settlement reference (finance pays outside the system):
-  reference no, amount, paid_at, recorded_by
+  company_id, reference no (UNIQUE), amount, paid_at, recorded_by
 
 Rules:
 
@@ -47,5 +48,6 @@ Rules:
 4. Nothing is ever deleted or updated — corrections are new movements
    (ADJUSTMENT) with a reason.
 
-[OPEN] Does the client want reserve release automatic on CLOSED, or a manual
-finance action?
+Decided (sign-off review): **auto-release on CLOSED** — a RELEASE movement is
+logged automatically, which prevents stale reserves. Manual ADJUSTMENT entries
+remain possible when needed.
